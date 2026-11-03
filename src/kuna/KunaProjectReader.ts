@@ -50,6 +50,8 @@ export interface KunaProjectText {
   readonly result: string | null;
   readonly files?: readonly KunaProjectFileSpan[];
   readonly limitations: readonly string[];
+  /** Exact error reported for this function by Kuna's project export. */
+  readonly providerFailureReason?: string;
 }
 
 /** Session scope that adopts a span descriptor before the read opens it. */
@@ -334,6 +336,7 @@ export class KunaProjectReader {
         result: null,
         files,
         limitations: [`Kuna could not decompile this function: ${block.error}`],
+        providerFailureReason: block.error,
       });
     const text = await readSpan(
       operation,

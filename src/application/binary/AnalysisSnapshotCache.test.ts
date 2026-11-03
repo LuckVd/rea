@@ -549,6 +549,47 @@ it("binds an omitted subject to the selected target in snapshot replay", () => {
   ).toBe(relocatedTarget.path);
 });
 
+it("preserves provider failure reasons through Evidence and snapshot replay", () => {
+  const cache = new AnalysisSnapshotCache();
+  const target = ANALYSIS_SNAPSHOT_TARGET;
+  const profile = ANALYSIS_SNAPSHOT_PROFILE;
+  const provider = ANALYSIS_SNAPSHOT_PROVIDER;
+  const operation = "procedure_pseudo_code" as const;
+  const parameters = { procedure: "0x1000", document: "fixture" };
+  const reason = "worker stalled past the per-function watchdog";
+  const execution = createAnalysisExecution(null, provider, {
+    subject: target,
+    analysisProfile: profile,
+    providerFailureReason: reason,
+  });
+  cache.record({ target, profile, operation, parameters, execution });
+  const evidence = createEvidence(target, provider, {
+    operation,
+    parameters,
+    result: null,
+    analysisProfile: profile,
+    providerFailureReason: reason,
+  });
+  expect(evidence.provider_failure_reason).toBe(reason);
+  const exported = cache.export(
+    target,
+    profile,
+    createEvidenceBundle([evidence]),
+  );
+  if (!exported.ok) throw exported.error;
+  const snapshot = parseAnalysisSnapshot(
+    JSON.parse(serializeAnalysisSnapshot(exported.value)),
+  );
+  expect(snapshot.entries[0]?.execution.provider_failure_reason).toBe(reason);
+
+  const restored = new AnalysisSnapshotCache();
+  expect(restored.stage(snapshot)).toBe(1);
+  expect(
+    restored.lookup(target, profile, operation, parameters)
+      ?.providerFailureReason,
+  ).toBe(reason);
+});
+
 it("preserves an explicitly unbound subject through snapshot replay", () => {
   const cache = new AnalysisSnapshotCache();
   const target = ANALYSIS_SNAPSHOT_TARGET;

@@ -162,6 +162,7 @@ const entrySchema = z.object({
     result: jsonValueSchema,
     raw_result: jsonValueSchema.nullable(),
     provider: committedProviderSchema,
+    provider_failure_reason: z.string().min(1).exactOptional(),
     limitations: z.array(z.string()),
     relationship_coverage: relationshipCoverageSchema.nullable(),
     locations: z.array(evidenceLocationSchema),
@@ -298,11 +299,18 @@ const snapshotContentDigest = (
   rawResult: JsonValue | null,
   execution: Pick<
     AnalysisSnapshotEntry["execution"],
-    "limitations" | "locations" | "subject" | "relationship_coverage"
+    | "limitations"
+    | "locations"
+    | "subject"
+    | "relationship_coverage"
+    | "provider_failure_reason"
   >,
 ): string => {
   const metadata = jsonObjectSchema.parse({
     limitations: execution.limitations,
+    ...(execution.provider_failure_reason === undefined
+      ? {}
+      : { provider_failure_reason: execution.provider_failure_reason }),
     locations: execution.locations,
     subject:
       execution.subject === null
@@ -340,6 +348,7 @@ interface SnapshotExecution {
   };
   readonly analysisProfile?: AnalysisProfileCommitment;
   readonly limitations: readonly string[];
+  readonly providerFailureReason?: string;
   readonly relationshipCoverage?: RelationshipCoverage | null | undefined;
   readonly locations: readonly EvidenceLocation[];
   readonly subject: EvidenceSubjectTarget | null;
@@ -351,6 +360,7 @@ type SnapshotExecutionProjection = Pick<
   | "raw_result"
   | "provider"
   | "limitations"
+  | "provider_failure_reason"
   | "relationship_coverage"
   | "locations"
   | "subject"
@@ -365,6 +375,9 @@ const snapshotExecutionProjection = (
     result: execution.result,
     raw_result: execution.rawResult,
     provider,
+    ...(execution.providerFailureReason === undefined
+      ? {}
+      : { provider_failure_reason: execution.providerFailureReason }),
     limitations: execution.limitations,
     relationship_coverage: execution.relationshipCoverage ?? null,
     locations: execution.locations,
@@ -981,6 +994,9 @@ export const evidenceMatchesWorkflowEntry = (
 const evidenceContentMetadata = (evidence: Evidence) => {
   return {
     limitations: evidence.limitations,
+    ...(evidence.provider_failure_reason === undefined
+      ? {}
+      : { provider_failure_reason: evidence.provider_failure_reason }),
     relationship_coverage: evidence.relationship_coverage,
     locations: evidence.locations,
     subject:

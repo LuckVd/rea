@@ -74,6 +74,7 @@ interface CreateAnalysisExecutionOptions {
   readonly analysisProfile?: AnalysisProfileCommitment;
   readonly cachePolicy?: "live";
   readonly limitations?: readonly string[];
+  readonly providerFailureReason?: string;
   readonly relationshipCoverage?: RelationshipCoverage;
   readonly referencesTruncated?: boolean;
   readonly locations?: readonly EvidenceLocation[];
@@ -117,6 +118,9 @@ export function createAnalysisExecution(
       ? {}
       : { analysisProfile: structuredClone(options.analysisProfile) }),
     limitations: [...(options.limitations ?? [])],
+    ...(options.providerFailureReason === undefined
+      ? {}
+      : { providerFailureReason: options.providerFailureReason }),
     ...(options.relationshipCoverage === undefined
       ? {}
       : {

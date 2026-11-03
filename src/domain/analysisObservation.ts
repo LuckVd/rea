@@ -17,6 +17,8 @@ export interface AnalysisObservation {
   readonly provider: EvidenceProvider;
   readonly analysisProfile?: AnalysisProfileCommitment;
   readonly limitations: readonly string[];
+  /** Explicit producer-reported reason when an observation has no usable result. */
+  readonly providerFailureReason?: string;
   /** Provider-owned completeness assessment for caller/callee observations. */
   readonly relationshipCoverage?: RelationshipCoverage;
   readonly locations: readonly EvidenceLocation[];
@@ -48,6 +50,9 @@ export const createAnalysisExecutionEvidence = (
       result: execution.result,
       rawResult: execution.rawResult,
       limitations: execution.limitations,
+      ...(execution.providerFailureReason === undefined
+        ? {}
+        : { providerFailureReason: execution.providerFailureReason }),
       ...(execution.analysisProfile === undefined
         ? {}
         : { analysisProfile: execution.analysisProfile }),

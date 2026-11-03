@@ -77,10 +77,14 @@ test("keeps each Kuna no-pseudocode observation's limitations on its batch item"
     const broken = await direct("broken");
     const importSlot = await direct("puts");
     expect(broken.normalized_result).toBeNull();
+    expect(broken.provider_failure_reason).toBe(
+      "Flow exceeded maximum instructions",
+    );
     expect(broken.limitations).toContain(
       "Kuna could not decompile this function: Flow exceeded maximum instructions",
     );
     expect(importSlot.normalized_result).toBeNull();
+    expect(importSlot.provider_failure_reason).toBeUndefined();
 
     const batch = parseEvidence(
       (
@@ -184,6 +188,12 @@ test("keeps each Kuna no-pseudocode observation's limitations on its batch item"
       ({ evidence_id }) => evidence_id === batch.evidence_id,
     );
     expect(retained?.normalized_result).toEqual(batch.normalized_result);
+    const retainedBroken = bundle.records.find(
+      ({ evidence_id }) => evidence_id === broken.evidence_id,
+    );
+    expect(retainedBroken?.provider_failure_reason).toBe(
+      "Flow exceeded maximum instructions",
+    );
   } finally {
     await mcp.close();
     expect(await session.close()).toEqual({ ok: true, value: null });

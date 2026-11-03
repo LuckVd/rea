@@ -143,6 +143,9 @@ const harness = (options?: {
   readonly mismatch?: string;
   readonly unprofiled?: string;
   readonly foreignTarget?: string;
+  /** Structured provider reason for a null pseudocode result. */
+  readonly providerFailureReason?: string;
+  readonly pseudocodeLimitations?: readonly string[];
   /** Per-address caveats, as Ghidra reports terminal calls. */
   readonly addressCaveats?: boolean;
   /** Addresses procedure_info classifies as external, as Ghidra does for imports. */
@@ -226,6 +229,12 @@ const harness = (options?: {
             ok(
               createAnalysisExecution(null, provider, {
                 analysisProfile: profile,
+                ...(options?.providerFailureReason === undefined
+                  ? {}
+                  : { providerFailureReason: options.providerFailureReason }),
+                ...(options?.pseudocodeLimitations === undefined
+                  ? {}
+                  : { limitations: options.pseudocodeLimitations }),
               }),
             ),
           );
@@ -512,17 +521,112 @@ describe("decompile_all external functions", () => {
         expect(resumed.error.userMessage).toContain("not a compatible export");
     },
   );
+});
+
+describe("decompile_all provider failure reasons", () => {
+  const directory = useOutputDirectory();
 
   it("reports a null pseudocode result as no pseudocode, not as text of the wrong type", async () => {
-    const { tools } = harness({ fail: { "0x2000": "null" } });
+    const limitation =
+      "General project limitation that is not a failure reason.";
+    const { tools } = harness({
+      fail: { "0x2000": "null" },
+      pseudocodeLimitations: [limitation],
+    });
     const result = await run(tools, directory());
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value).toMatchObject({
       counts: { written: 2, failed: 1, external: 0 },
-      failures: [{ address: "0x2000", code: "no_pseudocode" }],
+      failures: [
+        {
+          address: "0x2000",
+          code: "no_pseudocode",
+          message: "The provider returned null pseudocode for this function.",
+        },
+      ],
     });
+    const index = decompileDirectoryIndexSchema.parse(
+      JSON.parse(
+        await readFile(
+          join(directory(), DECOMPILE_DIRECTORY_INDEX_NAME),
+          "utf8",
+        ),
+      ),
+    );
+    expect(
+      index.functions.find((record) => record.address === "0x2000"),
+    ).toMatchObject({ limitations: [limitation] });
+  });
+
+  it("surfaces a structured provider failure reason without promoting other limitations", async () => {
+    const reason =
+      "worker stalled past the per-function watchdog (1s); the worker was killed";
+    const providerLimitations = [
+      "General project limitation that is not a failure reason.",
+      `Kuna could not decompile this function: ${reason}`,
+    ];
+    const { tools } = harness({
+      fail: { "0x2000": "null" },
+      providerFailureReason: reason,
+      pseudocodeLimitations: providerLimitations,
+    });
+    const result = await run(tools, directory());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({
+      counts: { written: 2, failed: 1, external: 0 },
+      failures: [{ address: "0x2000", code: "no_pseudocode", message: reason }],
+    });
+    const index = decompileDirectoryIndexSchema.parse(
+      JSON.parse(
+        await readFile(
+          join(directory(), DECOMPILE_DIRECTORY_INDEX_NAME),
+          "utf8",
+        ),
+      ),
+    );
+    expect(
+      index.functions.find((record) => record.address === "0x2000"),
+    ).toMatchObject({
+      failure: { code: "no_pseudocode", message: reason },
+      limitations: providerLimitations,
+    });
+  });
+
+  it("keeps oversized provider failure reasons in the index and within inline omission budgets", async () => {
+    const reason = "w".repeat(3_000);
+    const { tools } = harness({
+      fail: { "0x2000": "null" },
+      providerFailureReason: reason,
+    });
+    const result = await run(tools, directory());
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({ failures: [], failures_omitted: 1 });
+    expect(
+      Buffer.byteLength(
+        JSON.stringify(
+          (result.value as { readonly failures: readonly unknown[] }).failures,
+        ),
+        "utf8",
+      ),
+    ).toBeLessThanOrEqual(2_048);
+    const index = decompileDirectoryIndexSchema.parse(
+      JSON.parse(
+        await readFile(
+          join(directory(), DECOMPILE_DIRECTORY_INDEX_NAME),
+          "utf8",
+        ),
+      ),
+    );
+    expect(
+      index.functions.find((record) => record.address === "0x2000")?.failure
+        ?.message,
+    ).toBe(reason);
   });
 });
 

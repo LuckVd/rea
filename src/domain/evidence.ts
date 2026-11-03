@@ -99,6 +99,7 @@ const evidenceBaseSchema = z
       .describe("Verbatim direct-request path; not part of semantic identity."),
     raw_result: jsonValueSchema.nullable(),
     normalized_result: jsonValueSchema,
+    provider_failure_reason: z.string().min(1).exactOptional(),
     confidence: z.enum(["observed", "derived", "inferred"]),
     authority: evidenceAuthoritySchema,
     environment: executionEnvironmentSchema.nullable(),
@@ -202,6 +203,7 @@ export interface EvidenceObservationInput {
   readonly authority?: EvidenceAuthority;
   readonly environment?: ExecutionEnvironment | null;
   readonly limitations?: readonly string[];
+  readonly providerFailureReason?: string;
   readonly relationshipCoverage?: RelationshipCoverage;
   /** Reason the subject identity is unavailable, when no target identity is supplied. */
   readonly subjectUnavailableReason?: string;
@@ -244,6 +246,9 @@ export const evidenceSemanticContent = (
   authority: evidence.authority,
   environment: evidence.environment,
   limitations: evidence.limitations,
+  ...(evidence.provider_failure_reason === undefined
+    ? {}
+    : { provider_failure_reason: evidence.provider_failure_reason }),
   relationship_coverage: evidence.relationship_coverage,
   locations: evidence.locations,
   evidence_links: evidence.evidence_links,
@@ -464,6 +469,9 @@ const normalizeEvidenceObservation = (
     confidence: observation.confidence ?? "observed",
     authority: observation.authority ?? "shipped-artifact",
     environment: observation.environment ?? null,
+    ...(observation.providerFailureReason === undefined
+      ? {}
+      : { provider_failure_reason: observation.providerFailureReason }),
     limitations: [
       ...(target === undefined
         ? [

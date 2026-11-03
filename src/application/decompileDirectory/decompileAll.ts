@@ -537,7 +537,10 @@ const publishOne = async (input: {
   ];
   const pseudocode = decompiled.value.result;
   if (typeof pseudocode !== "string" || pseudocode.length === 0) {
-    const reason = pseudocodeFailure(pseudocode);
+    const reason = pseudocodeFailure(
+      pseudocode,
+      decompiled.value.providerFailureReason,
+    );
     recordFailure(input.state, input.procedure, reason);
     return {
       result: await input.session.append(
@@ -905,21 +908,28 @@ const failureRecord = (
 });
 
 /** Why a successful pseudocode observation still produced no file. */
-const pseudocodeFailure = (pseudocode: unknown): FailureReason => {
-  if (pseudocode === null)
-    return {
-      code: "no_pseudocode",
-      message: "The provider returned null pseudocode for this function.",
-    };
-  return typeof pseudocode === "string"
-    ? {
-        code: "empty_pseudocode",
-        message: "The provider returned no pseudocode.",
-      }
-    : {
-        code: "invalid_pseudocode",
-        message: "The provider returned pseudocode that is not text.",
-      };
+const pseudocodeFailure = (
+  pseudocode: unknown,
+  providerFailureReason?: string,
+): FailureReason => {
+  const failure =
+    pseudocode === null
+      ? {
+          code: "no_pseudocode",
+          message: "The provider returned null pseudocode for this function.",
+        }
+      : typeof pseudocode === "string"
+        ? {
+            code: "empty_pseudocode",
+            message: "The provider returned no pseudocode.",
+          }
+        : {
+            code: "invalid_pseudocode",
+            message: "The provider returned pseudocode that is not text.",
+          };
+  return providerFailureReason === undefined
+    ? failure
+    : { ...failure, message: providerFailureReason };
 };
 
 const externalRecord = (

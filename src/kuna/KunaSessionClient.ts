@@ -177,6 +177,7 @@ interface Answer {
   readonly files?: readonly KunaProjectFileSpan[];
   readonly locations: readonly EvidenceLocation[];
   readonly limitations: readonly string[];
+  readonly providerFailureReason?: string;
   readonly referenceSource?: JsonValue;
   readonly stringSource?: JsonValue;
   readonly relationshipCoverage?: RelationshipCoverage;
@@ -667,6 +668,9 @@ export class KunaSessionClient implements AnalysisClient {
           ...kunaVerificationLimitations(installation),
           ...answer.limitations,
         ],
+        ...(answer.providerFailureReason === undefined
+          ? {}
+          : { providerFailureReason: answer.providerFailureReason }),
         ...(answer.relationshipCoverage === undefined
           ? {}
           : { relationshipCoverage: answer.relationshipCoverage }),

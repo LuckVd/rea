@@ -509,6 +509,11 @@ export class AnalysisSnapshotCache {
       rawResult: cached.execution.raw_result,
       provider: cached.execution.provider,
       analysisProfile: structuredClone(profile),
+      ...(cached.execution.provider_failure_reason === undefined
+        ? {}
+        : {
+            providerFailureReason: cached.execution.provider_failure_reason,
+          }),
       limitations: [
         ...cached.execution.limitations,
         SNAPSHOT_REPLAY_LIMITATION,
